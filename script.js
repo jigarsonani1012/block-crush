@@ -34,6 +34,72 @@ function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a
 function fmt(n){return Math.round(n).toLocaleString('en-US');}
 
 
+// ---------- shapes ----------
+function parseRows(rows){var c=[];rows.forEach(function(r,y){for(var x=0;x<r.length;x++)if(r[x]==='#')c.push([y,x]);});return c;}
+function normCells(c){var mr=1e9,mc=1e9;c.forEach(function(p){mr=Math.min(mr,p[0]);mc=Math.min(mc,p[1]);});return c.map(function(p){return [p[0]-mr,p[1]-mc];}).sort(function(a,b){return a[0]-b[0]||a[1]-b[1];});}
+function rotCells(c){var h=0;c.forEach(function(p){h=Math.max(h,p[0]);});h++;return normCells(c.map(function(p){return [p[1],h-1-p[0]];}));}
+function cellKey(c){return c.map(function(p){return p.join(',');}).join(';');}
+var FAMILIES=[
+  {name:'dot',rows:['#'],col:'yellow',w:2.2},
+  {name:'line2',rows:['##'],col:'pink',w:3},
+  {name:'line3',rows:['###'],col:'orange',w:3},
+  {name:'line4',rows:['####'],col:'cyan',w:2.4},
+  {name:'line5',rows:['#####'],col:'red',w:1.5},
+  {name:'sq2',rows:['##','##'],col:'green',w:3},
+  {name:'sq3',rows:['###','###','###'],col:'blue',w:0.9},
+  {name:'rect23',rows:['###','###'],col:'purple',w:1.6},
+  {name:'l3',rows:['#.','##'],col:'orange',w:3},
+  {name:'l4',rows:['#.','#.','##'],col:'purple',w:2.4},
+  {name:'j4',rows:['.#','.#','##'],col:'blue',w:2.4},
+  {name:'l5',rows:['#..','#..','###'],col:'blue',w:1.6},
+  {name:'t4',rows:['###','.#.'],col:'red',w:2.4},
+  {name:'s4',rows:['.##','##.'],col:'green',w:1.6},
+  {name:'z4',rows:['##.','.##'],col:'cyan',w:1.6}
+];
+var SHAPES=[];
+FAMILIES.forEach(function(f,fi){
+  var seen={},c=normCells(parseRows(f.rows));
+  f.variants=[];
+  for(var i=0;i<4;i++){
+    var kk=cellKey(c);
+    if(!seen[kk]){seen[kk]=1;var rows=0,cols=0;c.forEach(function(p){rows=Math.max(rows,p[0]+1);cols=Math.max(cols,p[1]+1);});
+      SHAPES.push({id:SHAPES.length,cells:c,rows:rows,cols:cols,col:f.col,fam:fi});f.variants.push(SHAPES.length-1);}
+    c=rotCells(c);
+  }
+});
+var FAM_W_TOTAL=FAMILIES.reduce(function(a,f){return a+f.w;},0);
+function randomShape(){var r=Math.random()*FAM_W_TOTAL;for(var i=0;i<FAMILIES.length;i++){r-=FAMILIES[i].w;if(r<=0){var v=FAMILIES[i].variants;return v[Math.floor(Math.random()*v.length)];}}return 0;}
+var pieceSeq=1;
+function makePiece(sid){return {s:sid,col:SHAPES[sid].col,id:pieceSeq++};}
+function randomPiece(){return makePiece(randomShape());}
+
+// ---------- grid logic ----------
+function emptyGrid(){var g=[];for(var r=0;r<GRID;r++){g.push([]);for(var c=0;c<GRID;c++)g[r].push(null);}return g;}
+function canPlace(grid,sh,r,c){if(r<0||c<0||r+sh.rows>GRID||c+sh.cols>GRID)return false;for(var i=0;i<sh.cells.length;i++){if(grid[r+sh.cells[i][0]][c+sh.cells[i][1]])return false;}return true;}
+function anyFit(grid,sh){for(var r=0;r<=GRID-sh.rows;r++)for(var c=0;c<=GRID-sh.cols;c++)if(canPlace(grid,sh,r,c))return true;return false;}
+function pieceCanFit(piece){
+  if(!piece)return false;
+  var fam=FAMILIES[SHAPES[piece.s].fam];
+  if(!fam||!fam.variants)return anyFit(G.grid,SHAPES[piece.s]);
+  for(var i=0;i<fam.variants.length;i++){
+    if(anyFit(G.grid,SHAPES[fam.variants[i]]))return true;
+  }
+  return false;
+}
+function rotatePiece(piece){
+  if(!piece)return false;
+  var fam=FAMILIES[SHAPES[piece.s].fam];
+  if(!fam||!fam.variants||fam.variants.length<=1)return false;
+  var idx=fam.variants.indexOf(piece.s);
+  if(idx===-1)return false;
+  piece.s=fam.variants[(idx+1)%fam.variants.length];
+  return true;
+}
+function fullLines(grid){var rows=[],cols=[];for(var r=0;r<GRID;r++){var ok=true;for(var c=0;c<GRID;c++)if(!grid[r][c]){ok=false;break;}if(ok)rows.push(r);}for(var c2=0;c2<GRID;c2++){var ok2=true;for(var r2=0;r2<GRID;r2++)if(!grid[r2][c2]){ok2=false;break;}if(ok2)cols.push(c2);}return {rows:rows,cols:cols};}
+function previewLines(grid,sh,r,c){var g=grid.map(function(row){return row.slice();});sh.cells.forEach(function(p){g[r+p[0]][c+p[1]]={col:'x'};});return fullLines(g);}
+function canClearLine(grid,sh){for(var r=0;r<=GRID-sh.rows;r++)for(var c=0;c<=GRID-sh.cols;c++)if(canPlace(grid,sh,r,c)){var fl=previewLines(grid,sh,r,c);if(fl.rows.length>0||fl.cols.length>0)return true;}return false;}
+function isLargeShape(sid){var fam=SHAPES[sid].fam;return fam===6||fam===4||fam===7||fam===11;}
+
 // ---------- canvas setup ----------
 var cv=document.getElementById('game'),ctx=cv.getContext('2d');
 var VW=1,VH=1,DPR=1,S=1,OX=0,OY=0;
@@ -47,6 +113,60 @@ function resize(){
 }
 window.addEventListener('resize',resize);
 resize();
+
+var G={grid:emptyGrid(),tray:[null,null,null],saved:null};
+function genTray(){
+  var grid=G&&G.grid;
+  if(!grid)return [randomPiece(),randomPiece(),randomPiece()];
+  var filled=0;
+  for(var r=0;r<GRID;r++)for(var c=0;c<GRID;c++)if(grid[r][c])filled++;
+  var density=filled/(GRID*GRID);
+  var clearingSids=[];
+  if(density>=0.55){
+    for(var s=0;s<SHAPES.length;s++)if(canClearLine(grid,SHAPES[s]))clearingSids.push(s);
+  }
+  for(var a=0;a<50;a++){
+    var ps=[];
+    var largeCount=0;
+    var needHero=(density>=0.70&&clearingSids.length>0)||(density>=0.55&&clearingSids.length>0&&Math.random()<0.85);
+    if(needHero){
+      var heroSid=clearingSids[Math.floor(Math.random()*clearingSids.length)];
+      ps.push(makePiece(heroSid));
+      if(isLargeShape(heroSid))largeCount++;
+    }
+    while(ps.length<3){
+      var sid=randomShape();
+      if(isLargeShape(sid)){
+        if(largeCount>0)continue;
+        largeCount++;
+      }
+      ps.push(makePiece(sid));
+    }
+    for(var i=ps.length-1;i>0;i--){
+      var j=Math.floor(Math.random()*(i+1));
+      var tmp=ps[i];ps[i]=ps[j];ps[j]=tmp;
+    }
+    if(ps.some(function(p){return anyFit(grid,SHAPES[p.s]);}))return ps;
+  }
+  var fallbackFits=[];
+  for(var f=0;f<SHAPES.length;f++)if(anyFit(grid,SHAPES[f]))fallbackFits.push(f);
+  if(fallbackFits.length>0){
+    var fSid=fallbackFits[Math.floor(Math.random()*fallbackFits.length)];
+    return [makePiece(fSid),randomPiece(),randomPiece()];
+  }
+  return [randomPiece(),randomPiece(),randomPiece()];
+}
+function refillTray(){G.tray=genTray();fx.trayIn=[now,now+0.06,now+0.12];}
+function trayEmpty(){return !G.tray[0]&&!G.tray[1]&&!G.tray[2];}
+function hasAnyMove(){
+  var pieces=G.tray.filter(Boolean);
+  if(pieces.some(pieceCanFit))return true;
+  if(G.saved&&pieceCanFit(G.saved))return true;
+  if(!G.saved&&pieces.length===1)return true;
+  if(G.skips>0)return true;
+  return false;
+}
+function trayFits(){return G.tray.filter(Boolean).some(pieceCanFit)||(G.saved&&pieceCanFit(G.saved));}
 
 // ---------- main loop ----------
 var now=0,dt=0,last=0,fontsReady=false;
