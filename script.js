@@ -1339,6 +1339,65 @@ function drawThemesOverlay(){
   button3d({id:'closeth',x:btnX,y:btnY,w:btnW,h:btnH,label:'DONE',color:'green',onClick:function(){overlay=null;}});
 }
 
+function drawAchievementsOverlay(){
+  dim(0.65);
+  regButton({id:'backdrop_achv',x:-2000,y:-2000,w:DW+4000,h:DH+4000,onClick:function(){overlay=null;}});
+  var w=620,h=678,x=DW/2-w/2,y=DH/2-h/2;
+  regButton({id:'panel_achv',x:x,y:y,w:w,h:h,onClick:function(){}});
+  panel(x,y,w,h);
+
+  text('ACHIEVEMENTS',DW/2,y+50,{size:38,weight:700,color:theme.text});
+  roundButton({id:'closeach_x',x:x+w-58,y:y+16,w:44,h:44,icon:function(xx,yy,s,c){icoClose(xx,yy,s*0.85,c);},onClick:function(){overlay=null;}});
+
+  var cards=[
+    {title:'Total Score',val:data.totalScore,tiers:[5000,25000,100000]},
+    {title:'Blocks Destroyed',val:data.totalBlocks,tiers:[1000,10000,50000]}
+  ];
+  var cardH=216,cardGap=16;
+  var startY=y+96;
+
+  cards.forEach(function(cd,i){
+    var cy=startY+i*(cardH+cardGap);
+    rr(x+30,cy,w-60,cardH,22);
+    ctx.fillStyle=theme.dark?'#eef0f6':'rgba(0,0,0,0.22)';
+    ctx.fill();
+
+    rr(x+30,cy,w-60,cardH,22);
+    ctx.strokeStyle=theme.dark?'rgba(0,0,0,0.06)':'rgba(255,255,255,0.08)';
+    ctx.lineWidth=1.5;
+    ctx.stroke();
+
+    text(cd.title,x+56,cy+32,{size:26,align:'left',weight:700,color:theme.text});
+    text(fmt(cd.val),x+w-56,cy+32,{size:26,align:'right',weight:700,color:'#ffd34d'});
+
+    var medals=[['#c97a3d','BRONZE'],['#c9ced8','SILVER'],['#f6c744','GOLD']];
+    medals.forEach(function(m,j){
+      var mx=x+w/2+(j-1)*165,my=cy+98;
+      var on=cd.val>=cd.tiers[j];
+      icoMedal(mx,my,60,m[0],on);
+      text(m[1],mx,my+50,{size:15,weight:600,color:on?theme.text:theme.dim});
+      text(fmt(cd.tiers[j]),mx,my+70,{size:15,weight:600,color:theme.dim});
+    });
+
+    var next=cd.tiers.filter(function(t){return cd.val<t;})[0];
+    var prog=next?clamp(cd.val/next,0,1):1;
+    var barY=cy+184;
+    rr(x+56,barY,w-112,14,7);
+    ctx.fillStyle=theme.track;
+    ctx.fill();
+    if(prog>0){
+      rr(x+56,barY,Math.max(14,(w-112)*prog),14,7);
+      ctx.fillStyle=theme.fill;
+      ctx.fill();
+    }
+  });
+
+  var btnW=320,btnH=70;
+  var btnX=x+(w-btnW)/2;
+  var btnY=startY+2*(cardH+cardGap)+14;
+  button3d({id:'closeach',x:btnX,y:btnY,w:btnW,h:btnH,label:'CLOSE',color:'green',onClick:function(){overlay=null;}});
+}
+
 function drawGameOverOverlay(){
   dim(0.68);
   var adv=G.mode==='adventure';
@@ -1416,6 +1475,77 @@ function drawGameOverOverlay(){
   }
 }
 
+function drawLevelWinOverlay(){
+  dim(0.65);
+  var w=560,h=546,x=DW/2-w/2,y=DH/2-h/2;
+  panel(x,y,w,h);
+
+  var k=clamp((now-(fx.winT||(fx.winT=now)))/0.6,0,1);
+  ctx.save();
+  ctx.translate(DW/2,y+52);
+  ctx.scale(easeOutBack(k),easeOutBack(k));
+  text('LEVEL '+G.level,0,-14,{size:24,weight:600,color:theme.dim});
+  text('COMPLETE!',0,30,{size:46,weight:700,color:'#ffd34d',stroke:theme.dark?'#2b3358':'#1a2048',strokeW:7});
+  ctx.restore();
+
+  var cardY=y+116,cardH=192;
+  rr(x+46,cardY,w-92,cardH,22);
+  ctx.fillStyle=theme.dark?'#eef0f6':'rgba(0,0,0,0.22)';
+  ctx.fill();
+  rr(x+46,cardY,w-92,cardH,22);
+  ctx.strokeStyle=theme.dark?'rgba(0,0,0,0.06)':'rgba(255,255,255,0.08)';
+  ctx.lineWidth=1.5;
+  ctx.stroke();
+
+  var gx=DW/2;
+  [['red',-64],['blue',64]].forEach(function(g){
+    ctx.save();
+    ctx.shadowColor=GEM[g[0]].mid;
+    ctx.shadowBlur=20;
+    gemIcon(gx+g[1],cardY+44,66,g[0]);
+    ctx.restore();
+    text('x'+G.gemsTotal[g[0]],gx+g[1],cardY+88,{size:24,weight:700,color:theme.text});
+  });
+
+  // Subtle separator line
+  ctx.beginPath();
+  ctx.moveTo(x+76,cardY+118);
+  ctx.lineTo(x+w-76,cardY+118);
+  ctx.strokeStyle=theme.dark?'rgba(0,0,0,0.06)':'rgba(255,255,255,0.08)';
+  ctx.lineWidth=1.5;
+  ctx.stroke();
+
+  text('SCORE  '+fmt(G.score),DW/2,cardY+152,{size:26,weight:700,color:theme.dark?'#d97706':'#ffd34d'});
+
+  var by=cardY+cardH+20; // y + 116 + 192 + 20 = y + 328
+  button3d({
+    id:'next',
+    x:x+46,
+    y:by,
+    w:w-92,
+    h:76,
+    label:'NEXT LEVEL',
+    color:'green',
+    icon:function(xx,yy,s,c){icoPlay(xx,yy,s*0.8,c);},
+    onClick:function(){newGame('adventure',G.level+1);}
+  });
+  by+=92; // y + 420
+  button3d({
+    id:'home3',
+    x:x+46,
+    y:by,
+    w:w-92,
+    h:68,
+    label:'HOME',
+    size:26,
+    color:'grey',
+    icon:function(xx,yy,s,c){icoHome(xx,yy,s,c);},
+    onClick:goHome
+  });
+}
+
+function startTutorial(){}
+
 // ---------- title & level select ----------
 var LOGO=[['yellow',1,0],['yellow',2,0],['blue',0,1],['yellow',2,1],['blue',0,2],['tan:red',1,2],['green',3,2],['orange',0,3],['orange',1,3],['tan:blue',2,3],['green',3,3]];
 function drawTitle(){
@@ -1484,6 +1614,124 @@ function drawToast(){
   ctx.restore();
 }
 
+function drawLevels(){
+  var t=theme;
+  var maxUnlocked=data.adv+1;
+  var activePage=Math.floor((maxUnlocked-1)/LEVELS_PER_PAGE);
+  var maxNavPage=activePage+1;
+  if(levelsPage>maxNavPage)levelsPage=maxNavPage;
+  if(levelsPage<0)levelsPage=0;
+
+  var isLockedChapter=(levelsPage>activePage);
+
+  roundButton({id:'back',x:36,y:36,w:60,h:60,icon:function(x,y,s,c){icoBack(x,y,s*0.9,c);},onClick:function(){screen='title';}});
+  text('ADVENTURE',DW/2,66,{size:44,weight:700,color:t.text,shadow:true});
+
+  if(isLockedChapter){
+    text('🔒 Chapter '+(levelsPage+1)+'  ·  Unlocks after Level '+(levelsPage*LEVELS_PER_PAGE),DW/2,106,{size:22,weight:700,color:'#ff9a52'});
+  } else {
+    var completedInChapter=Math.min(LEVELS_PER_PAGE, Math.max(0, data.adv - levelsPage*LEVELS_PER_PAGE));
+    text('Chapter '+(levelsPage+1)+'  ·  '+completedInChapter+'/'+LEVELS_PER_PAGE+' Completed',DW/2,106,{size:22,weight:600,color:t.dim});
+  }
+
+  var startLv=levelsPage*LEVELS_PER_PAGE+1;
+  var endLv=(levelsPage+1)*LEVELS_PER_PAGE;
+
+  roundButton({
+    id:'prev_page',
+    x:DW/2-180,
+    y:126,
+    w:46,
+    h:46,
+    disabled:levelsPage<=0,
+    icon:function(x,y,s,c){icoBack(x,y,s*0.8,c);},
+    onClick:function(){if(levelsPage>0)levelsPage--;}
+  });
+
+  text('LEVELS  '+startLv+' – '+endLv,DW/2,149,{size:24,weight:700,color:isLockedChapter?'#ffaa66':'#ffd34d'});
+
+  roundButton({
+    id:'next_page',
+    x:DW/2+134,
+    y:126,
+    w:46,
+    h:46,
+    icon:function(x,y,s,c){icoNext(x,y,s*0.8,c);},
+    onClick:function(){
+      if(levelsPage<maxNavPage){
+        levelsPage++;
+      } else {
+        sfx.bad();
+        vibrate(20);
+        fx.toast={t:now,txt:'🔒 Complete Level '+(levelsPage*LEVELS_PER_PAGE)+' to unlock more!'};
+      }
+    }
+  });
+
+  var cols=5,tw=110,gap=16,gw=cols*tw+(cols-1)*gap,sx=DW/2-gw/2,sy=190;
+  for(var i=0;i<LEVELS_PER_PAGE;i++){
+    var lv=startLv+i,c=i%cols,r=Math.floor(i/cols),tileX=sx+c*(tw+gap),tileY=sy+r*(tw+gap);
+    var done=lv<=data.adv,unlocked=lv<=data.adv+1;
+
+    if(fx.shakeTile&&fx.shakeTile.id==='lv'+lv){
+      var sk=Math.max(0,1-(now-fx.shakeTile.t)/0.3);
+      if(sk>0)tileX+=Math.sin(now*60)*6*sk;
+    }
+
+    (function(lv,unlocked,done,tileX,tileY){
+      var pr=regButton({
+        id:'lv'+lv,
+        x:tileX,
+        y:tileY,
+        w:tw,
+        h:tw,
+        onClick:function(){
+          if(unlocked){
+            newGame('adventure',lv);
+          } else {
+            sfx.bad();
+            vibrate(20);
+            fx.shakeTile={id:'lv'+lv,t:now};
+            if(isLockedChapter){
+              fx.toast={t:now,txt:'🔒 Complete Level '+(levelsPage*LEVELS_PER_PAGE)+' to unlock Chapter '+(levelsPage+1)+'!'};
+            } else {
+              fx.toast={t:now,txt:'🔒 Complete Level '+(data.adv+1)+' first to unlock!'};
+            }
+          }
+        }
+      });
+
+      ctx.save();
+      ctx.shadowColor='rgba(0,0,0,0.25)';
+      ctx.shadowBlur=8;
+      ctx.shadowOffsetY=4;
+      rr(tileX,tileY+6,tw,tw-6,20);
+      ctx.fillStyle=done?'#2f9430':unlocked?'#2a5cb8':shade(t.board,-0.3);
+      ctx.fill();
+      ctx.restore();
+
+      rr(tileX,tileY+(pr?4:0),tw,tw-6,20);
+      ctx.fillStyle=done?'#55cf52':unlocked?'#4b90f3':(isLockedChapter?shade(t.board,-0.15):t.board);
+      ctx.fill();
+
+      if(!unlocked){
+        icoLock(tileX+tw/2,tileY+tw/2-4,40,isLockedChapter?'rgba(255,255,255,0.22)':'rgba(255,255,255,0.35)');
+      } else {
+        var fontSize=lv>=100?30:38;
+        text(String(lv),tileX+tw/2,tileY+tw/2-(done?10:2)+(pr?4:0),{size:fontSize,weight:700,color:'#fff',shadow:'rgba(0,0,0,0.3)',shadowY:2});
+        if(done)icoCheck(tileX+tw/2,tileY+tw/2+28,24,'#fff');
+      }
+
+      if(lv===data.adv+1&&unlocked){
+        rr(tileX-4,tileY-4,tw+8,tw+8,24);
+        ctx.strokeStyle=rgba('#ffd34d',0.6+0.4*Math.sin(now*5));
+        ctx.lineWidth=4;
+        ctx.stroke();
+      }
+    })(lv,unlocked,done,tileX,tileY);
+  }
+}
+
 // ---------- main loop ----------
 var last=0,fontsReady=false,bootT=performance.now();
 function frame(ts){
@@ -1493,16 +1741,22 @@ function frame(ts){
   drawBackground();
   if(!fontsReady){text('Loading…',DW/2,DH/2,{size:40,color:theme.text});lastButtons=buttons;return;}
   if(screen==='title'){drawTitle();}
+  else if(screen==='levels'){drawLevels();}
   else if(screen==='game'&&G){
+    // update
     if(fx.pendingCheck&&now>=fx.pendingCheck&&fx.clearing.length===0){fx.pendingCheck=0;runEndChecks();}
     if(G.phase==='dying'){var prev=Math.floor(fx.grayT/0.09);fx.grayT+=dt;var cur=Math.floor(fx.grayT/0.09);if(cur!==prev&&cur<=GRID)sfx.grey();if(fx.grayT>0.09*GRID+0.5)finishGameOver();}
     if(fx.scoreShown<G.score){fx.scoreShown=Math.min(G.score,fx.scoreShown+Math.max(1,(G.score-fx.scoreShown)*dt*8+60*dt));}else fx.scoreShown=G.score;
     for(var i=fx.placing.length-1;i>=0;i--)if(now-fx.placing[i].t>0.2)fx.placing.splice(i,1);
-    drawHUD();drawBoard();drawControls();drawTray();drawParticles();drawFloats();drawDrag();
+    // draw
+    drawHUD();drawBoard();drawControls();drawTray();drawParticles();drawFloats();drawDrag();drawLevelIntro();if(G.tutorial)drawTutorial();
   }
   if(overlay==='pause')drawPauseOverlay();
   else if(overlay==='themes')drawThemesOverlay();
+  else if(overlay==='achv')drawAchievementsOverlay();
   else if(overlay==='gameover')drawGameOverOverlay();
+  else if(overlay==='levelwin')drawLevelWinOverlay();
+  else fx.winT=0;
   drawToast();
   lastButtons=buttons;
 }
