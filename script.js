@@ -1544,7 +1544,133 @@ function drawLevelWinOverlay(){
   });
 }
 
-function startTutorial(){}
+function easeInOutQuad(t){return t<0.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;}
+function drawTutorialHand(x, y, rip) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.arc(0, 0, 14 + rip * 22, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255, 210, 77, ' + (1 - rip) * 0.85 + ')';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, 9, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffd34d';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(0, 0, 6, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+  ctx.font = '52px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0,0,0,0.45)';
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetY = 6;
+  ctx.fillText('👆', 4, 34);
+  ctx.restore();
+}
+
+function drawTutorial() {
+  if(!G || !G.tutorial || G.phase !== 'play') return;
+  var tut = G.tutorial;
+  var step = tut.step;
+
+  // Target highlight on board
+  var tr = step === 1 ? 3 : 6;
+  var tc = step === 1 ? 3 : 7;
+  var tRows = step === 1 ? 2 : 1;
+  var tCols = step === 1 ? 2 : 1;
+  var tx = CX + tc * P - 2;
+  var ty = CY + tr * P - 2;
+  var tw = tCols * P - GAP + 4;
+  var th = tRows * P - GAP + 4;
+  var pulse = 0.5 + 0.5 * Math.sin(now * 5);
+
+  ctx.save();
+  ctx.shadowColor = '#ffd34d';
+  ctx.shadowBlur = 18 + 8 * pulse;
+  ctx.strokeStyle = '#ffd34d';
+  ctx.lineWidth = 3 + 1.5 * pulse;
+  roundRect(ctx, tx, ty, tw, th, 14);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255, 211, 77, ' + (0.12 + 0.08 * pulse) + ')';
+  ctx.fill();
+  ctx.restore();
+
+  // Instruction banner
+  var bannerTxt = step === 1 ? '👆  Drag the block to the board' : '💥  Complete the line to blast it!';
+  var bw = measure(bannerTxt, 22, 700) + 52;
+  var by = BOARD_Y - 38;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.4)';
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetY = 4;
+  rr(DW/2 - bw/2, by, bw, 46, 23);
+  ctx.fillStyle = 'rgba(15, 20, 48, 0.92)';
+  ctx.fill();
+  ctx.strokeStyle = '#ffd34d';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  text(bannerTxt, DW/2, by + 23, {size: 21, weight: 700, color: '#ffd34d'});
+  ctx.restore();
+
+  // Skip tutorial pill (positioned neatly on the right, below HUD)
+  var skX = DW - 142, skY = BOARD_Y - 44, skW = 106, skH = 38;
+  var pr = regButton({
+    id: 'skip_tut',
+    x: skX,
+    y: skY,
+    w: skW,
+    h: skH,
+    onClick: function() {
+      data.tutorialDone = true;
+      persist();
+      G.tutorial = null;
+      G.grid = emptyGrid();
+      refillTray();
+      fx.toast = { t: now, txt: 'Tutorial skipped!' };
+    }
+  });
+  rr(skX, skY + (pr ? 2 : 0), skW, skH, 19);
+  ctx.fillStyle = theme.dark ? '#eef0f6' : 'rgba(0,0,0,0.32)';
+  ctx.fill();
+  rr(skX, skY + (pr ? 2 : 0), skW, skH, 19);
+  ctx.strokeStyle = theme.dark ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  text('SKIP ❯', skX + skW/2, skY + skH/2 + (pr ? 3 : 1), {size: 16, weight: 700, color: theme.dim});
+
+  // Animated gliding hand
+  if(!drag) {
+    var loopDur = 1.6;
+    var pTime = ((now - tut.t) % loopDur) / loopDur;
+    var k = pTime < 0.2 ? 0 : pTime > 0.85 ? 1 : (pTime - 0.2) / 0.65;
+    k = easeInOutQuad(k);
+
+    var startX = DW/2;
+    var startY = TRAY_Y - 20;
+    var endX = tx + tw/2;
+    var endY = ty + th/2;
+
+    var curX = (1 - k) * startX + k * endX;
+    var curY = (1 - k) * startY + k * endY - Math.sin(k * Math.PI) * 45;
+
+    var alpha = pTime < 0.1 ? pTime / 0.1 : pTime > 0.88 ? 1 - (pTime - 0.88) / 0.12 : 1;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    drawTutorialHand(curX, curY, (now * 2) % 1);
+    ctx.restore();
+  }
+}
+
+function startTutorial(){
+  overlay=null;
+  newGame('classic');
+  G.tutorial={step:1,t:now};
+  G.grid=emptyGrid();
+  G.tray=[null,makePiece(FAMILIES[5].variants[0]),null];
+}
 
 // ---------- title & level select ----------
 var LOGO=[['yellow',1,0],['yellow',2,0],['blue',0,1],['yellow',2,1],['blue',0,2],['tan:red',1,2],['green',3,2],['orange',0,3],['orange',1,3],['tan:blue',2,3],['green',3,3]];
@@ -1765,5 +1891,6 @@ var fontPromise=(document.fonts&&document.fonts.load)?Promise.all([document.font
 var fontTimeout=new Promise(function(res){setTimeout(res,2500);});
 Promise.race([fontPromise.catch(function(){}),fontTimeout]).then(function(){fontsReady=true;spriteCache={};});
 window.addEventListener('beforeunload',function(){if(G)saveRun();});
+window.__BB={getG:function(){return G;},setG:function(v){G=v;},getOverlay:function(){return overlay;},setOverlay:function(o){overlay=o;},getScreen:function(){return screen;},setScreen:function(s){screen=s;},getData:function(){return data;},getTheme:function(){return theme;},newGame:newGame,setTheme:setTheme,placePiece:placePiece,startTutorial:startTutorial,getButtons:function(){return buttons;},rotatePiece:rotatePiece,pieceCanFit:pieceCanFit,endDrag:endDrag};
 
 })();
